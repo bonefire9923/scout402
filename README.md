@@ -13,4 +13,3 @@ Scout402 是一个面向 Monad 的 Agent 服务采购 Demo：Buyer Agent 使用 
 5. [证据记录](docs/hackathon/04-evidence-log.md)
 
 比赛当天以 Runbook 为主文件；产品锁定和技术设计用于约束范围；Demo 演讲稿用于最终展示；证据记录用于保存公开地址、交易哈希和验证结果。
-
