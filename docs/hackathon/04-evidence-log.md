@@ -9,6 +9,8 @@
 | Node.js | `v22.22.2` |
 | npm | `10.9.7` |
 | Foundry | `1.7.1` |
+| `@x402/core` npm latest | `2.19.0` |
+| `@x402/evm` npm latest | `2.19.0` |
 | Monad Mainnet RPC | 成功返回 chain ID `143` |
 | Monad Testnet RPC | 成功返回 chain ID `10143` 和最新区块 |
 | x402 Facilitator `/supported` | 在线 |
@@ -18,6 +20,8 @@
 | Sourcify Monad Testnet | 支持 |
 | Sourcify 合约查询 | 已从 Monad Testnet exact-match 合约取回源码文件和 ABI |
 | 真实 x402 USDC 结算 | 未执行；比赛实现 Gate 1 |
+
+包版本是 2026-07-23 的查询结果；比赛当天必须重新确认兼容版本并以实际 lockfile 为准。
 
 ## 公开配置
 
@@ -45,17 +49,34 @@
 
 | 项目 | 值 |
 |---|---|
-| 合约地址 | 未选定 |
+| 合约名 | `TaskEscrow` |
+| 合约地址 | `0xd98bA903eD316fb0F3CCF8D4e840f1492618B9C4` |
 | 网络 | Monad Testnet |
-| Sourcify 匹配 | 未验证 |
-| 预期可见信号 | 未验证 |
-| 最后检查时间 | 未检查 |
+| 链上字节码 | 存在，查询响应约 18,350 bytes |
+| Sourcify 匹配 | creation 与 runtime 均为 `exact_match` |
+| 源码入口 | `src/TaskEscrow.sol`、`src/interfaces/ITaskEscrow.sol` |
+| 预期可见信号 | 角色管理、暂停/恢复特权、争议处理特权 |
+| 当前暂停状态 | `paused()` 返回 `false` |
+| Sourcify 链接 | <https://sourcify.dev/server/v2/contract/10143/0xd98bA903eD316fb0F3CCF8D4e840f1492618B9C4?fields=all> |
+| Explorer 链接 | <https://testnet.monadscan.com/address/0xd98bA903eD316fb0F3CCF8D4e840f1492618B9C4> |
+| 最后检查时间 | 2026-07-23 |
+
+以上只证明合约包含可解释的权限与可控性信号，不证明存在可利用漏洞。
+
+## L0/L1/L2 状态
+
+| 层级 | 状态 | 核心证据 |
+|---|---|---|
+| L0 基础可用 | 已通过 | RPC、Facilitator `/supported`、Sourcify、本地工具与 npm 包版本 |
+| L1 支付闭环 | 未执行 | 待补唯一 `requestId`、402、自主签名、0.001 USDC 结算、收款、结果和交易链接 |
+| L2 Demo 就绪 | 未执行 | 待补两次完整运行、三个不同 `payTo`、每次恰好三笔结算、意外重复付款为 `0` |
 
 ## Gate 1：首次真实支付
 
 | 项目 | 值 |
 |---|---|
 | 执行时间 | 未执行 |
+| `requestId` | 未执行 |
 | 服务 | 未执行 |
 | 价格 | 未执行 |
 | Buyer 地址 | 未执行 |
@@ -63,6 +84,11 @@
 | 交易哈希 | 未执行 |
 | Explorer 链接 | 未执行 |
 | 受保护结果 | 未执行 |
+| 签名方式 | 未执行；必须为服务端低余额钱包自主签名 |
+| 浏览器钱包弹窗 | 未执行；预期为 `0` |
+| 该任务授权数量 | 未执行；预期为 `1` |
+| 该任务结算数量 | 未执行；预期为 `1` |
+| 意外重复付款 | 未执行；预期为 `0` |
 
 ## 最终完整 Demo
 
@@ -79,6 +105,10 @@
 | Demo commit | 未生成 |
 | 最后完整验证时间 | 未执行 |
 | 连续成功次数 | `0` |
+| 第一次运行 `requestId` | 未执行 |
+| 第二次运行 `requestId` | 未执行 |
+| 每次运行预期结算数 | 未执行；预期为 `3` |
+| 意外重复付款 | 未执行；预期为 `0` |
 | 总成本 | 未执行 |
 | 总耗时 | 未执行 |
 | P1 路由状态 | 未实现 |

@@ -1,6 +1,6 @@
 # Scout402 技术设计
 
-**状态：** 待用户最终审核
+**状态：** 产品设计已确认；待 L1 真实支付验证
 **日期：** 2026-07-23
 **约束：** 本文描述架构、接口和验收要求，不包含可直接复制的实现代码。
 
@@ -77,8 +77,28 @@ flowchart LR
 
 - 使用比赛专用低余额钱包。
 - 单次任务最高预算由配置限制。
+- 钱包在服务端加载并签名；用户点击一次开始任务后，不再依赖 MetaMask 等浏览器钱包逐笔确认。
 - 不使用自由规划 LLM 控制付款。
-- 同一服务失败最多重试一次。
+- 每次任务生成唯一 `requestId`，用于串联 UI、日志、支付授权和服务结果。
+- 只有在尚未创建支付授权时，同一服务才允许自动重试一次。
+
+### 首选 Demo 目标
+
+| 项目 | 值 |
+|---|---|
+| 合约 | `TaskEscrow` |
+| Monad Testnet 地址 | `0xd98bA903eD316fb0F3CCF8D4e840f1492618B9C4` |
+| Sourcify | creation 与 runtime 均为 `exact_match` |
+| 当前状态 | `paused()` 返回 `false` |
+
+QuickScan 对该合约只输出可以定位到源码或 ABI 的控制信号：
+
+- AccessControl 角色及角色授予/撤销入口。
+- `PAUSER_ROLE` 控制的 `pause()`。
+- `UNPAUSER_ROLE` 控制的 `unpause()`。
+- `RESOLVER_ROLE` 控制的 `resolveDispute()`。
+
+报告必须称这些结果为权限与可控性信号，不能把角色、暂停或争议处理能力直接等同于漏洞。
 
 ### 服务目录
 
@@ -188,6 +208,10 @@ AI 使用原则：
 | Testnet RPC | `https://testnet-rpc.monad.xyz` |
 | Testnet Explorer | `https://testnet.monadscan.com` |
 | Testnet USDC | `0x534b2f3A21130d7a60830c2Df862319e593943A3` |
+| `@x402/core` | `2.19.0`，2026-07-23 查询值 |
+| `@x402/evm` | `2.19.0`，2026-07-23 查询值 |
+
+比赛当天重新查询兼容版本并通过 lockfile 固定；不得在完成支付闭环后临时升级依赖。
 
 ### 单个服务状态机
 
@@ -196,19 +220,30 @@ stateDiagram-v2
     [*] --> discovered
     discovered --> requesting
     requesting --> payment_required: HTTP 402
+    requesting --> pre_authorization_failed: error before authorization
+    pre_authorization_failed --> requesting: at most one retry
     payment_required --> signing
     signing --> settling
     settling --> executing: settlement success
     executing --> completed: result received
-    requesting --> failed: non-402 error
-    signing --> failed: signature error
-    settling --> failed: verify or settle error
-    executing --> failed: service error or timeout
-    failed --> requesting: one retry allowed
+    signing --> failed: signing failed before authorization
+    settling --> payment_unknown: timeout or unknown result
+    payment_unknown --> failed: preserve authorization, do not repay
+    executing --> failed: result lost after settlement, do not repay
     completed --> [*]
 ```
 
 UI 只有在收到真实支付结果和服务结果后才能显示完成。动画延迟可以帮助评委观察，但不得把模拟延迟当作链上确认。
+
+### 重复扣款保护
+
+P0 不实现复杂退款或恢复系统，但必须遵守以下停止规则：
+
+1. 创建支付授权前的网络或服务发现错误，最多自动重试一次。
+2. 一旦进入签名阶段，或已经产生支付授权，不得为同一个 `requestId` 和服务自动生成第二份授权。
+3. 结算状态未知或长时间 pending 时，保留授权、金额、收款地址和交易证据，UI 停在 pending；不得通过重新付款“解决”不确定状态。
+4. 已确认结算但服务结果丢失时，不得再次付款。P0 如实失败并要求人工恢复；服务结果缓存与幂等重放属于 P2。
+5. 连续两次完整 Demo 是两个不同的 `requestId`，因此会产生两组预期付款；每个 `requestId` 内仍只能有三笔预期结算。
 
 ## P1 预算路由
 
@@ -237,9 +272,10 @@ UI 只有在收到真实支付结果和服务结果后才能显示完成。动�
 | Buyer USDC 不足 | 阻止签名，显示余额不足 |
 | 402 内容与目录不一致 | 停止该服务，显示价格或收款地址异常 |
 | SourceLens 未找到已验证源码 | 返回范围受限结果，不继续源码扫描 |
-| QuickScan 失败 | 重试一次；仍失败则停止，不生成虚假报告 |
+| QuickScan 在付款授权前失败 | 最多重试一次；仍失败则停止 |
+| 已签名或已结算后结果丢失 | 保留付款证据并停止，不自动生成第二笔付款，不生成虚假报告 |
 | LLM 超时或失败 | 使用确定性模板报告 |
-| 单笔结算长时间 pending | UI 保持 pending，并提供交易链接 |
+| 单笔结算长时间 pending | UI 保持 pending，提供现有交易或授权证据，不重新付款 |
 | P1 路由实现不稳定 | 切回 P0 固定三服务 |
 
 ## 安全边界
@@ -247,7 +283,7 @@ UI 只有在收到真实支付结果和服务结果后才能显示完成。动�
 - 私钥只通过本地环境变量或受限密钥文件加载。
 - 文档、日志、截图和 Git 历史不得包含私钥。
 - Buyer 钱包只保留 Demo 所需的少量测试资产。
-- 服务端不得记录完整签名材料以外的不必要敏感信息。
+- 服务端日志不得记录私钥、原始签名请求或其他不必要敏感信息；只记录公开地址、`requestId`、金额、状态和交易标识。
 - UI 隐藏私钥，只展示公开地址和余额。
 - 所有价格与收款地址在付款前校验。
 
@@ -277,6 +313,16 @@ UI 只有在收到真实支付结果和服务结果后才能显示完成。动�
 6. Buyer Orchestrator 能连续完成整条链路。
 7. UI 中的状态、金额、地址和交易哈希与实际结果一致。
 8. P1 路由能解释为什么排除 DeepScan。
+
+## L0/L1/L2 准入
+
+| 层级 | 证据要求 | 状态 |
+|---|---|---|
+| L0 基础可用 | RPC、Facilitator `/supported`、Sourcify、Node/npm/Foundry 和 x402 包版本 | 已通过 |
+| L1 支付闭环 | 唯一 `requestId`、真实 402、服务端自主签名、Facilitator 结算、0.001 USDC 收款、受保护结果和 Explorer 交易 | 未执行 |
+| L2 Demo 就绪 | 三个不同 `payTo` 的完整链路连续两次成功；每次任务恰好三笔预期结算且无重复扣款 | 未执行 |
+
+L1 是开始三服务开发前的硬门槛；L2 是冻结参赛版本前的硬门槛。
 
 ## 当前可行性结论
 
