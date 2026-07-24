@@ -11,17 +11,28 @@
 | Foundry | `1.7.1` |
 | `@x402/core` npm latest | `2.19.0` |
 | `@x402/evm` npm latest | `2.19.0` |
-| Monad Mainnet RPC | 成功返回 chain ID `143` |
 | Monad Testnet RPC | 成功返回 chain ID `10143` 和最新区块 |
 | x402 Facilitator `/supported` | 在线 |
 | Testnet `exact` | Facilitator 声明支持 `eip155:10143` |
 | Testnet `upto` | Facilitator 声明支持 `eip155:10143` |
-| Sourcify Monad Mainnet | 支持 |
 | Sourcify Monad Testnet | 支持 |
 | Sourcify 合约查询 | 已从 Monad Testnet exact-match 合约取回源码文件和 ABI |
 | 真实 x402 USDC 结算 | 未执行；比赛实现 Gate 1 |
 
 包版本是 2026-07-23 的查询结果；比赛当天必须重新确认兼容版本并以实际 lockfile 为准。
+
+## 2026-07-24 比赛网络决策
+
+| 项目 | 决策 |
+|---|---|
+| 唯一比赛网络 | Monad Testnet |
+| Chain ID | `10143` / `0x279f` |
+| CAIP-2 Network | `eip155:10143` |
+| 资产性质 | Testnet USDC 与 Testnet MON，无真实价值 |
+| 主网配置 | 不创建 |
+| 主网交易 | 禁止 |
+| 网络不匹配 | 在付款签名前停止 |
+| 对外表述 | “测试网真实链上结算”，不得称为“主网支付” |
 
 ## 公开配置
 
@@ -77,6 +88,7 @@
 |---|---|
 | 执行时间 | 未执行 |
 | `requestId` | 未执行 |
+| Chain ID | 未执行；必须为 `10143` |
 | 服务 | 未执行 |
 | 价格 | 未执行 |
 | Buyer 地址 | 未执行 |
@@ -103,6 +115,7 @@
 | 总体验收 | 值 |
 |---|---|
 | Demo commit | 未生成 |
+| Demo network | Monad Testnet；待运行时再次确认 |
 | 最后完整验证时间 | 未执行 |
 | 连续成功次数 | `0` |
 | 第一次运行 `requestId` | 未执行 |
