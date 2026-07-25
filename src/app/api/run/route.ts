@@ -64,7 +64,9 @@ export async function POST(request: NextRequest) {
     const mission = await runScout402Mission({
       goal,
       maxBudgetUsdc,
-      origin: request.nextUrl.origin,
+      origin:
+        process.env.SCOUT402_INTERNAL_ORIGIN?.trim() ||
+        request.nextUrl.origin,
       plannerClient,
       privateKey: config.buyer.privateKey,
       requestId,
