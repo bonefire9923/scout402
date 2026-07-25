@@ -2,5 +2,5 @@ import { defineCloudflareConfig } from "@opennextjs/cloudflare";
 
 export default {
   ...defineCloudflareConfig(),
-  buildCommand: "pnpm next:build",
+  buildCommand: "node node_modules/next/dist/bin/next build",
 };

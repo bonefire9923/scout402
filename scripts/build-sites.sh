@@ -15,6 +15,6 @@ export SILICONFLOW_API_KEY="build-placeholder-not-a-secret"
 export SILICONFLOW_BASE_URL="https://api.siliconflow.cn/v1"
 export SILICONFLOW_MODEL="deepseek-ai/DeepSeek-V4-Pro"
 
-pnpm opennextjs-cloudflare build
+node node_modules/@opennextjs/cloudflare/dist/cli/index.js build
 
-pnpm site:stage
+node scripts/stage-sites-build.mjs
