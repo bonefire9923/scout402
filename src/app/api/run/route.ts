@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { privateKeyToAccount } from "viem/accounts";
 
+import { GET as sourceLensRoute } from "@/app/api/services/source-lens/route";
+import { POST as quickScanRoute } from "@/app/api/services/quick-scan/route";
+import { POST as riskExplainRoute } from "@/app/api/services/risk-explain/route";
 import { loadServerConfig } from "@/lib/env";
+import { createInternalServiceFetch } from "@/lib/internal-service-fetch";
 import { runScout402Mission } from "@/lib/mission";
 import { preflightScout402 } from "@/lib/preflight";
 import { SiliconFlowClient } from "@/lib/siliconflow";
@@ -61,7 +65,13 @@ export async function POST(request: NextRequest) {
     const plannerClient = config.siliconFlow
       ? new SiliconFlowClient(config.siliconFlow)
       : undefined;
+    const internalServiceFetch = createInternalServiceFetch({
+      sourceLens: sourceLensRoute,
+      quickScan: quickScanRoute,
+      riskExplain: riskExplainRoute,
+    });
     const mission = await runScout402Mission({
+      fetch: internalServiceFetch,
       goal,
       maxBudgetUsdc,
       origin:

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { ServiceConfig } from "./env";
 import { runScout402Mission } from "./mission";
@@ -87,13 +87,16 @@ const report: RiskExplainResult = {
 describe("runScout402Mission", () => {
   it("executes SourceLens, QuickScan, then RiskExplain with three receipts", async () => {
     const calls: string[] = [];
+    const internalFetch = vi.fn<typeof fetch>();
     const execute = async (options: {
       endpoint: string | URL;
+      fetch?: typeof fetch;
       init?: RequestInit;
       requestId: string;
       service: ServiceConfig;
     }) => {
       calls.push(options.service.id);
+      expect(options.fetch).toBe(internalFetch);
 
       if (options.service.id === "source-lens") {
         expect(String(options.endpoint)).toContain(
@@ -124,6 +127,7 @@ describe("runScout402Mission", () => {
 
     const result = await runScout402Mission({
       execute,
+      fetch: internalFetch,
       goal: "检查这个合约的权限与风险",
       maxBudgetUsdc: "0.01",
       origin: "http://localhost:3000",

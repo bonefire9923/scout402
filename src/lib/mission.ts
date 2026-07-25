@@ -12,6 +12,7 @@ import type { SourceLensResult } from "./source-lens";
 
 type PaidCallOptions = {
   endpoint: string | URL;
+  fetch?: typeof fetch;
   init?: RequestInit;
   privateKey: `0x${string}`;
   requestId: string;
@@ -44,6 +45,7 @@ type PaidExecutor = (options: PaidCallOptions) => Promise<PaidCallResult>;
 
 export interface RunScout402MissionOptions {
   execute?: PaidExecutor;
+  fetch?: typeof fetch;
   plannerClient?: AiPlannerClient;
   goal: string;
   maxBudgetUsdc: string;
@@ -112,6 +114,7 @@ export async function runScout402Mission(
   sourceLensEndpoint.searchParams.set("target", options.targetContract);
   const sourceLensCall = await execute({
     endpoint: sourceLensEndpoint,
+    fetch: options.fetch,
     privateKey: options.privateKey,
     requestId: `${options.requestId}:source-lens`,
     service: sourceLensService,
@@ -125,6 +128,7 @@ export async function runScout402Mission(
 
   const quickScanCall = await execute({
     endpoint: new URL("/api/services/quick-scan", options.origin),
+    fetch: options.fetch,
     init: jsonRequest(sourceLensDelivery),
     privateKey: options.privateKey,
     requestId: `${options.requestId}:quick-scan`,
@@ -138,6 +142,7 @@ export async function runScout402Mission(
 
   const riskExplainCall = await execute({
     endpoint: new URL("/api/services/risk-explain", options.origin),
+    fetch: options.fetch,
     init: jsonRequest({
       address: sourceLensDelivery.address,
       verificationStatus: sourceLensDelivery.verificationStatus,
