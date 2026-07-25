@@ -1,3 +1,14 @@
 .codebase-memory/
 .worktrees/
-
+.env
+.env.*
+!.env.example
+.next/
+.open-next/
+.wrangler/
+.dev.vars
+dist/
+coverage/
+node_modules/
+*.tsbuildinfo
+npm-debug.log*

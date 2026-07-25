@@ -50,11 +50,11 @@
 
 | 角色 | 地址 | 状态 |
 |---|---|---|
-| Buyer | 未生成 | 比赛前按规则准备 |
-| SourceLens 收款 | 未生成 | 比赛前按规则准备 |
-| QuickScan 收款 | 未生成 | 比赛前按规则准备 |
+| Buyer | `0x4b33DB2E5baFb77eF031CAC8ea4874908F906a4c` | 已生成；待领取 Testnet USDC |
+| SourceLens 收款 | `0x947aF030f2740654df40CfC779f57fd2075471f0` | 已生成 |
+| QuickScan 收款 | `0x4AAaF94C2b34b54d8BB0BE27101bcde8b92D4BD9` | 已生成 |
 | DeepScan 收款 | 未生成 | 仅 P1 需要 |
-| RiskExplain 收款 | 未生成 | 比赛前按规则准备 |
+| RiskExplain 收款 | `0xe49c5eCE69B1F8bE2e7a0b889c16E59c872AC875` | 已生成 |
 
 ## Demo 合约
 
