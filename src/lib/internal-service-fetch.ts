@@ -10,14 +10,40 @@ export interface InternalServiceHandlers {
   riskExplain: InternalServiceHandler;
 }
 
+function isRequestLike(input: RequestInfo | URL): input is Request {
+  return (
+    typeof input === "object" &&
+    input !== null &&
+    "url" in input &&
+    typeof input.url === "string" &&
+    "method" in input &&
+    typeof input.method === "string" &&
+    "headers" in input
+  );
+}
+
 export function createInternalServiceFetch(
   handlers: InternalServiceHandlers,
 ): typeof fetch {
   return async (input, init) => {
-    const nextRequestInit = init
-      ? { ...init, signal: init.signal ?? undefined }
-      : undefined;
-    const request = new NextRequest(input, nextRequestInit);
+    const request = isRequestLike(input)
+      ? new NextRequest(input.url, {
+          ...init,
+          method: init?.method ?? input.method,
+          headers: init?.headers ?? input.headers,
+          body:
+            init?.body ??
+            (["GET", "HEAD"].includes(
+              (init?.method ?? input.method).toUpperCase(),
+            )
+              ? undefined
+              : input.body),
+          signal: init?.signal ?? input.signal ?? undefined,
+        })
+      : new NextRequest(
+          input,
+          init ? { ...init, signal: init.signal ?? undefined } : undefined,
+        );
     const routeKey = `${request.method} ${request.nextUrl.pathname}`;
     const handler =
       routeKey === "GET /api/services/source-lens"

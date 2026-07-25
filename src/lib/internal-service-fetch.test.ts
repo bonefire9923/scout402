@@ -65,4 +65,34 @@ describe("createInternalServiceFetch", () => {
     expect(response.status).toBe(404);
     expect(handler).not.toHaveBeenCalled();
   });
+
+  it("preserves payment headers from a cross-runtime Request object", async () => {
+    const sourceLens = vi.fn(async (request: Request) =>
+      Response.json({
+        paymentSignature: request.headers.get("payment-signature"),
+      }),
+    );
+    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const internalFetch = createInternalServiceFetch({
+      sourceLens,
+      quickScan: handler,
+      riskExplain: handler,
+    });
+    const crossRuntimeRequest = {
+      url: "https://private.example/api/services/source-lens",
+      method: "GET",
+      headers: new Headers({
+        "payment-signature": "signed-payload",
+      }),
+      body: null,
+      signal: undefined,
+    } as unknown as Request;
+
+    const response = await internalFetch(crossRuntimeRequest);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      paymentSignature: "signed-payload",
+    });
+  });
 });
