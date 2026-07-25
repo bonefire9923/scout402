@@ -167,4 +167,63 @@ describe("executePaidJsonCall", () => {
     expect(settleCalls).toBe(1);
     expect(deliveryCalls).toBe(1);
   });
+
+  it("reports the facilitator reason when a signed payment remains HTTP 402", async () => {
+    const facilitator: FacilitatorClient = {
+      async getSupported() {
+        return {
+          extensions: [],
+          kinds: [
+            {
+              x402Version: 2,
+              scheme: "exact",
+              network: "eip155:10143",
+              extra: { extensions: [] },
+            },
+          ],
+          signers: {
+            "eip155:10143": [
+              "0x7f6a2850669202519f0FE8aa912451238820Db86",
+            ],
+          },
+        };
+      },
+      async verify() {
+        return { isValid: false, invalidReason: "invalid_payload" };
+      },
+      async settle() {
+        throw new Error("settle must not run after failed verification");
+      },
+    };
+    const GET = createProtectedJsonRoute({
+      serviceId: "source-lens",
+      description: "Fetch verified source and ABI",
+      payTo: PAY_TO,
+      priceUsdc: "0.001",
+      facilitator,
+      handler: async () =>
+        NextResponse.json({ delivery: { status: "verified" } }),
+    });
+    const localFetch: typeof fetch = async (input, init) =>
+      GET(new NextRequest(new Request(input, init)));
+
+    await expect(
+      executePaidJsonCall({
+        endpoint: "http://localhost:3000/api/services/source-lens",
+        fetch: localFetch,
+        privateKey: BUYER_PRIVATE_KEY,
+        requestId: "request-invalid",
+        service: {
+          id: "source-lens",
+          name: "SourceLens",
+          capability: "contract-source",
+          payTo: PAY_TO,
+          priceUsdc: "0.001",
+          atomicAmount: "1000",
+        },
+      }),
+    ).rejects.toThrow(
+      "SourceLens paid call failed with HTTP 402: invalid_payload",
+    );
+  });
 });

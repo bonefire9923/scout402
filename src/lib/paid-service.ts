@@ -50,8 +50,13 @@ export async function executePaidJsonCall<T = unknown>(
   }
 
   if (!response.ok) {
+    const paymentError = paymentRequiredHeader
+      ? decodePaymentRequiredHeader(paymentRequiredHeader).error
+      : undefined;
     throw new Error(
-      `${options.service.name} paid call failed with HTTP ${response.status}`,
+      `${options.service.name} paid call failed with HTTP ${response.status}${
+        paymentError ? `: ${paymentError}` : ""
+      }`,
     );
   }
 
