@@ -10,7 +10,7 @@ const hostingDir = resolve(distDir, ".openai");
 await rm(distDir, { recursive: true, force: true });
 await mkdir(serverDir, { recursive: true });
 await mkdir(hostingDir, { recursive: true });
-await cp(openNextDir, serverDir, { recursive: true });
+await cp(openNextDir, serverDir, { recursive: true, dereference: true });
 await rename(
   resolve(serverDir, "worker.js"),
   resolve(serverDir, "index.js"),
