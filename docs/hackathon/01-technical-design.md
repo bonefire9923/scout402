@@ -2,26 +2,28 @@
 
 **状态：** 产品设计已确认；待 L1 真实支付验证
 **日期：** 2026-07-23
-**最后更新：** 2026-07-24
+**最后更新：** 2026-07-25
 **约束：** 本文描述架构、接口和验收要求，不包含可直接复制的实现代码。
 
 ## 架构目标
 
 系统必须用最少组件证明以下闭环：
 
-1. Buyer Agent 发现满足任务能力的服务。
-2. Buyer Agent 请求服务并收到标准 HTTP 402。
-3. Buyer Agent 在预算约束内签署支付授权。
-4. x402 Facilitator 在 Monad Testnet 完成结算。
-5. 服务交付结构化结果。
-6. Buyer Agent 将多个结果组合成最终报告。
+1. TaskPlanner 将用户目标拆成一组有依赖关系的能力。
+2. Buyer Agent 根据能力计划发现服务。
+3. Buyer Agent 请求服务并收到标准 HTTP 402。
+4. Buyer Agent 在预算约束内签署支付授权。
+5. x402 Facilitator 在 Monad Testnet 完成结算。
+6. 服务交付结构化结果。
+7. Buyer Agent 验收并组合多个结果，生成最终报告。
 
 ## 总体架构
 
 ```mermaid
 flowchart LR
-    U["用户输入合约地址和预算"] --> UI["单页采购控制台"]
-    UI --> BO["Buyer Orchestrator"]
+    U["用户输入目标、合约地址和预算"] --> UI["单页采购控制台"]
+    UI --> TP["TaskPlanner（受约束）"]
+    TP -->|"能力依赖计划"| BO["Buyer Orchestrator"]
     BO --> C["服务目录"]
     BO --> SL["SourceLens"]
     BO --> QS["QuickScan"]
@@ -52,7 +54,9 @@ flowchart LR
 职责：
 
 - 接收一个预先验证过的 Monad Testnet 合约地址。
+- 接收调查目标和总预算。
 - 展示 Buyer 钱包地址、可用预算和网络状态。
+- 在服务发现前展示 TaskPlanner 生成的能力计划和依赖顺序。
 - 展示发现的候选服务、能力、价格和是否被选择。
 - 展示 Agent 选择或排除候选服务的唯一原因。
 - 以时间线显示每个服务的支付与执行状态。
@@ -65,12 +69,43 @@ flowchart LR
 - 直接调用第三方 LLM。
 - 伪造交易成功状态。
 
+### TaskPlanner
+
+职责：
+
+- 接收 `goal`、`targetContract` 和 `maxBudget`。
+- 将支持的合约风险调查目标归一为 `contract-risk-review`。
+- 生成不包含服务商身份的能力依赖计划：
+  1. `contract-source`
+  2. `permission-scan`，依赖 `contract-source`
+  3. `risk-explanation`，依赖前两项结果
+- 把任务摘要、能力、依赖关系和预算约束交给 Buyer Orchestrator。
+
+约束：
+
+- P0 只支持 `contract-risk-review`，不宣称能够拆解任意任务。
+- 使用确定性模板和校验规则，不让自由规划 LLM 决定能力、服务商或资金用途。
+- 不读取钱包私钥，不创建支付授权，也不接触结算接口。
+- 目标不明确、缺少合约地址、预算无效或任务超出范围时，必须在服务发现和签名前失败。
+- 对相同的规范化输入必须生成相同的能力计划。
+
+最小输出：
+
+| 字段 | 含义 |
+|---|---|
+| `taskType` | 固定为 `contract-risk-review` |
+| `goalSummary` | 用于 UI 展示的任务摘要 |
+| `targetContract` | Monad Testnet 目标地址 |
+| `maxBudget` | 本次任务总预算 |
+| `capabilities` | 三项能力及其依赖关系 |
+
 ### Buyer Orchestrator
 
 职责：
 
+- 接收并校验 TaskPlanner 输出的能力计划。
 - 加载服务目录。
-- 校验任务需要的能力集合。
+- 将每项能力映射到健康且满足预算的候选服务。
 - P0 按固定顺序组合 SourceLens、QuickScan、RiskExplain。
 - P1 按能力、预算和健康状态选择 QuickScan 或 DeepScan。
 - 为每个选中服务发起请求。
@@ -82,7 +117,7 @@ flowchart LR
 - 使用比赛专用低余额钱包。
 - 单次任务最高预算由配置限制。
 - 钱包在服务端加载并签名；用户点击一次开始任务后，不再依赖 MetaMask 等浏览器钱包逐笔确认。
-- 不使用自由规划 LLM 控制付款。
+- 不使用自由规划 LLM 控制任务拆解、服务选择或付款。
 - 每次任务生成唯一 `requestId`，用于串联 UI、日志、支付授权和服务结果。
 - 只有在尚未创建支付授权时，同一服务才允许自动重试一次。
 
@@ -281,7 +316,7 @@ P0 不实现复杂退款或恢复系统，但必须遵守以下停止规则：
 
 ## P1 预算路由
 
-任务需要三个能力：
+TaskPlanner 为 `contract-risk-review` 输出三个能力：
 
 - `contract-source`
 - `permission-scan`
@@ -303,6 +338,7 @@ P0 不实现复杂退款或恢复系统，但必须遵守以下停止规则：
 | 故障 | 行为 |
 |---|---|
 | Facilitator `/supported` 不可用 | 阻止开始任务，显示预检失败 |
+| TaskPlanner 无法识别或任务超出范围 | 付款前停止，显示当前只支持合约风险调查 |
 | Buyer USDC 不足 | 阻止签名，显示余额不足 |
 | 402 内容与目录不一致 | 停止该服务，显示价格或收款地址异常 |
 | SourceLens 未找到已验证源码 | 返回范围受限结果，不继续源码扫描 |
@@ -340,16 +376,18 @@ P0 不实现复杂退款或恢复系统，但必须遵守以下停止规则：
 
 按风险从高到低验证：
 
-1. 单个付费接口完整经历 402、签名、结算和返回。
-2. 三个不同 `payTo` 地址分别收到支付。
-3. SourceLens 对已验证目标返回真实源码与 ABI。
-4. QuickScan 对预先选定的目标稳定返回可见信号与证据。
-5. RiskExplain 在有 LLM和无 LLM 两种情况下都能生成报告。
-6. Buyer Orchestrator 能连续完成整条链路。
-7. UI 中的状态、金额、地址和交易哈希与实际结果一致。
-8. P1 路由能解释为什么排除 DeepScan。
-9. 公网 URL 可以从无登录浏览器打开并完成演示。
-10. 采购凭证中的报价、收款地址和交易哈希与实际执行一致。
+1. TaskPlanner 对规范输入稳定生成三项能力和正确依赖，不包含服务商身份。
+2. 不支持的任务在服务发现和签名前停止。
+3. 单个付费接口完整经历 402、签名、结算和返回。
+4. 三个不同 `payTo` 地址分别收到支付。
+5. SourceLens 对已验证目标返回真实源码与 ABI。
+6. QuickScan 对预先选定的目标稳定返回可见信号与证据。
+7. RiskExplain 在有 LLM 和无 LLM 两种情况下都能生成报告。
+8. Buyer Orchestrator 能连续完成整条链路。
+9. UI 中的任务计划、状态、金额、地址和交易哈希与实际结果一致。
+10. P1 路由能解释为什么排除 DeepScan。
+11. 公网 URL 可以从无登录浏览器打开并完成演示。
+12. 采购凭证中的报价、收款地址和交易哈希与实际执行一致。
 
 ## L0/L1/L2 准入
 
