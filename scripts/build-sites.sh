@@ -17,4 +17,16 @@ export SILICONFLOW_MODEL="deepseek-ai/DeepSeek-V4-Pro"
 
 node node_modules/@opennextjs/cloudflare/dist/cli/index.js build
 
-node scripts/stage-sites-build.mjs
+sites_bundle_dir="$(mktemp -d /tmp/scout402-sites-bundle.XXXXXX)"
+trap 'rm -rf -- "${sites_bundle_dir}"' EXIT
+
+# OpenNext intentionally leaves its server output for Wrangler to finish
+# bundling. Sites executes dist/server/index.js directly, so shipping the
+# intermediate OpenNext entrypoint leaves CommonJS `require()` calls in an ESM
+# Worker and crashes every request with Cloudflare 1101.
+node node_modules/wrangler/bin/wrangler.js deploy \
+  --dry-run \
+  --outdir "${sites_bundle_dir}" \
+  --config wrangler.jsonc
+
+node scripts/stage-sites-build.mjs "${sites_bundle_dir}/worker.js"
