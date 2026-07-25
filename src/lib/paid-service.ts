@@ -39,11 +39,15 @@ export async function executePaidJsonCall<T = unknown>(
   headers.set("accept", "application/json");
   headers.set("x-scout402-request-id", options.requestId);
 
-  const response = await paymentFetch(options.endpoint, {
+  const requestInit = {
     ...options.init,
     headers,
     cache: "no-store",
-  });
+  } satisfies RequestInit;
+  let response = await paymentFetch(options.endpoint, requestInit);
+  if (response.status === 402) {
+    response = await paymentFetch(options.endpoint, requestInit);
+  }
 
   if (!response.ok) {
     throw new Error(

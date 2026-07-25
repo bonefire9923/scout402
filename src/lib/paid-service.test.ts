@@ -94,4 +94,77 @@ describe("executePaidJsonCall", () => {
     });
     expect(result.elapsedMs).toBeGreaterThanOrEqual(0);
   });
+
+  it("retries once when a signed payment is rejected with HTTP 402", async () => {
+    let verifyCalls = 0;
+    let settleCalls = 0;
+    let deliveryCalls = 0;
+    const facilitator: FacilitatorClient = {
+      async getSupported() {
+        return {
+          extensions: [],
+          kinds: [
+            {
+              x402Version: 2,
+              scheme: "exact",
+              network: "eip155:10143",
+              extra: { extensions: [] },
+            },
+          ],
+          signers: {
+            "eip155:10143": [
+              "0x7f6a2850669202519f0FE8aa912451238820Db86",
+            ],
+          },
+        };
+      },
+      async verify() {
+        verifyCalls += 1;
+        return verifyCalls === 1
+          ? { isValid: false, invalidReason: "temporary_rpc_failure" }
+          : { isValid: true };
+      },
+      async settle() {
+        settleCalls += 1;
+        return {
+          success: true,
+          transaction: TX_HASH,
+          network: "eip155:10143",
+        };
+      },
+    };
+    const GET = createProtectedJsonRoute({
+      serviceId: "source-lens",
+      description: "Fetch verified source and ABI",
+      payTo: PAY_TO,
+      priceUsdc: "0.001",
+      facilitator,
+      handler: async () => {
+        deliveryCalls += 1;
+        return NextResponse.json({ delivery: { status: "verified" } });
+      },
+    });
+    const localFetch: typeof fetch = async (input, init) =>
+      GET(new NextRequest(new Request(input, init)));
+
+    const result = await executePaidJsonCall({
+      endpoint: "http://localhost:3000/api/services/source-lens",
+      fetch: localFetch,
+      privateKey: BUYER_PRIVATE_KEY,
+      requestId: "request-retry",
+      service: {
+        id: "source-lens",
+        name: "SourceLens",
+        capability: "contract-source",
+        payTo: PAY_TO,
+        priceUsdc: "0.001",
+        atomicAmount: "1000",
+      },
+    });
+
+    expect(result.delivery).toEqual({ delivery: { status: "verified" } });
+    expect(verifyCalls).toBe(2);
+    expect(settleCalls).toBe(1);
+    expect(deliveryCalls).toBe(1);
+  });
 });
