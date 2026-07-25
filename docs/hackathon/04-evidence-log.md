@@ -128,7 +128,7 @@
 | 项目 | 值 |
 |---|---|
 | 公共前端 URL | 未部署 |
-| 公开 GitHub URL | 未公开 |
+| 公开 GitHub URL | https://github.com/bonefire9923/scout402 |
 | MOJO 项目 URL | 未提交 |
 | Logo | 未创建 |
 | 预览图片 | 未创建 |
