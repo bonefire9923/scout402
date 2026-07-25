@@ -9,8 +9,15 @@ expected_address="0xc6C889b7668B9fa357E4DD2a9f4cBC92daEe8912"
 
 read -rsp "测试网 Buyer 私钥（输入不会显示）: " buyer_key
 printf '\n'
+if [[ "${buyer_key}" =~ ^0x[0-9a-fA-F]{40}$ ]]; then
+  echo "未写入：你输入的是钱包地址，不是私钥。请从 MetaMask 的“账户详情 → 显示私钥”中复制。" >&2
+  exit 1
+fi
+if [[ "${buyer_key}" =~ ^[0-9a-fA-F]{64}$ ]]; then
+  buyer_key="0x${buyer_key}"
+fi
 if [[ ! "${buyer_key}" =~ ^0x[0-9a-fA-F]{64}$ ]]; then
-  echo "未写入：私钥格式无效。" >&2
+  echo "未写入：私钥应为 64 个十六进制字符（可带 0x 前缀），不要输入钱包地址或助记词。" >&2
   exit 1
 fi
 

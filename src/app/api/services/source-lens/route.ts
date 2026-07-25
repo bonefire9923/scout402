@@ -1,26 +1,21 @@
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { NextRequest, NextResponse } from "next/server";
 
-import { loadServerConfig } from "@/lib/env";
+import {
+  loadServerConfig,
+  type ServerConfig,
+  type ServiceConfig,
+} from "@/lib/env";
 import { inspectContractSource } from "@/lib/source-lens";
 import { createProtectedJsonRoute } from "@/lib/x402-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const config = loadServerConfig(process.env);
-const service =
-  config.services.find(({ id }) => id === "source-lens") ??
-  (() => {
-    throw new Error("SourceLens 服务配置缺失");
-  })();
-
-const facilitator = new HTTPFacilitatorClient({
-  url: config.facilitatorUrl,
-});
-
 async function sourceLensHandler(
   request: NextRequest,
+  config: ServerConfig,
+  service: ServiceConfig,
 ): Promise<NextResponse<unknown>> {
   const targetContract = request.nextUrl.searchParams.get("target");
   if (!targetContract) {
@@ -43,11 +38,23 @@ async function sourceLensHandler(
   });
 }
 
-export const GET = createProtectedJsonRoute({
-  serviceId: service.id,
-  description: "Fetch verified Monad contract source and ABI",
-  payTo: service.payTo,
-  priceUsdc: service.priceUsdc,
-  facilitator,
-  handler: sourceLensHandler,
-});
+export async function GET(request: NextRequest) {
+  const config = loadServerConfig(process.env);
+  const service = config.services.find(({ id }) => id === "source-lens");
+  if (!service) {
+    throw new Error("SourceLens 服务配置缺失");
+  }
+
+  const protectedRoute = createProtectedJsonRoute({
+    serviceId: service.id,
+    description: "Fetch verified Monad contract source and ABI",
+    payTo: service.payTo,
+    priceUsdc: service.priceUsdc,
+    facilitator: new HTTPFacilitatorClient({
+      url: config.facilitatorUrl,
+    }),
+    handler: (paidRequest) =>
+      sourceLensHandler(paidRequest, config, service),
+  });
+  return protectedRoute(request);
+}

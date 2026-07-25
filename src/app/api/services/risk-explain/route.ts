@@ -2,7 +2,11 @@ import { HTTPFacilitatorClient } from "@x402/core/server";
 import { NextRequest, NextResponse } from "next/server";
 
 import { enhanceRiskReportWithAi } from "@/lib/ai-risk-report";
-import { loadServerConfig } from "@/lib/env";
+import {
+  loadServerConfig,
+  type ServerConfig,
+  type ServiceConfig,
+} from "@/lib/env";
 import type { QuickScanResult } from "@/lib/quick-scan";
 import { explainRiskReport } from "@/lib/risk-explain";
 import { SiliconFlowClient } from "@/lib/siliconflow";
@@ -10,17 +14,6 @@ import { createProtectedJsonRoute } from "@/lib/x402-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const config = loadServerConfig(process.env);
-const service =
-  config.services.find(({ id }) => id === "risk-explain") ??
-  (() => {
-    throw new Error("RiskExplain 服务配置缺失");
-  })();
-
-const facilitator = new HTTPFacilitatorClient({
-  url: config.facilitatorUrl,
-});
 
 type RiskExplainRequest = {
   address?: unknown;
@@ -31,6 +24,8 @@ type RiskExplainRequest = {
 
 async function riskExplainHandler(
   request: NextRequest,
+  config: ServerConfig,
+  service: ServiceConfig,
 ): Promise<NextResponse<unknown>> {
   const input = (await request.json()) as RiskExplainRequest;
   if (
@@ -68,11 +63,23 @@ async function riskExplainHandler(
   });
 }
 
-export const POST = createProtectedJsonRoute({
-  serviceId: service.id,
-  description: "Turn explainable contract signals into a decision-ready report",
-  payTo: service.payTo,
-  priceUsdc: service.priceUsdc,
-  facilitator,
-  handler: riskExplainHandler,
-});
+export async function POST(request: NextRequest) {
+  const config = loadServerConfig(process.env);
+  const service = config.services.find(({ id }) => id === "risk-explain");
+  if (!service) {
+    throw new Error("RiskExplain 服务配置缺失");
+  }
+
+  const protectedRoute = createProtectedJsonRoute({
+    serviceId: service.id,
+    description: "Turn explainable contract signals into a decision-ready report",
+    payTo: service.payTo,
+    priceUsdc: service.priceUsdc,
+    facilitator: new HTTPFacilitatorClient({
+      url: config.facilitatorUrl,
+    }),
+    handler: (paidRequest) =>
+      riskExplainHandler(paidRequest, config, service),
+  });
+  return protectedRoute(request);
+}
