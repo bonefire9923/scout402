@@ -207,23 +207,26 @@ describe("executePaidJsonCall", () => {
     const localFetch: typeof fetch = async (input, init) =>
       GET(new NextRequest(new Request(input, init)));
 
-    await expect(
-      executePaidJsonCall({
-        endpoint: "http://localhost:3000/api/services/source-lens",
-        fetch: localFetch,
-        privateKey: BUYER_PRIVATE_KEY,
-        requestId: "request-invalid",
-        service: {
-          id: "source-lens",
-          name: "SourceLens",
-          capability: "contract-source",
-          payTo: PAY_TO,
-          priceUsdc: "0.001",
-          atomicAmount: "1000",
-        },
-      }),
-    ).rejects.toThrow(
+    const call = executePaidJsonCall({
+      endpoint: "http://localhost:3000/api/services/source-lens",
+      fetch: localFetch,
+      privateKey: BUYER_PRIVATE_KEY,
+      requestId: "request-invalid",
+      service: {
+        id: "source-lens",
+        name: "SourceLens",
+        capability: "contract-source",
+        payTo: PAY_TO,
+        priceUsdc: "0.001",
+        atomicAmount: "1000",
+      },
+    });
+
+    await expect(call).rejects.toThrow(
       "SourceLens paid call failed with HTTP 402: invalid_payload",
+    );
+    await expect(call).rejects.toThrow(
+      /x402 trace: .*signed 402 invalid_payload/,
     );
   });
 });

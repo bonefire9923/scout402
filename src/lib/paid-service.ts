@@ -20,11 +20,32 @@ export async function executePaidJsonCall<T = unknown>(
 ) {
   const startedAt = Date.now();
   let paymentRequiredHeader: string | null = null;
+  const x402Trace: string[] = [];
   const baseFetch = options.fetch ?? fetch;
   const tracedFetch: typeof fetch = async (input, init) => {
+    const requestHeaders =
+      input instanceof Request
+        ? input.headers
+        : new Headers(init?.headers);
+    const isSigned =
+      requestHeaders.has("payment-signature") ||
+      requestHeaders.has("x-payment");
     const response = await baseFetch(input, init);
     if (response.status === 402) {
       paymentRequiredHeader = response.headers.get("payment-required");
+      let reason: string | undefined;
+      if (paymentRequiredHeader) {
+        try {
+          reason = decodePaymentRequiredHeader(paymentRequiredHeader).error;
+        } catch {
+          reason = "unreadable payment-required";
+        }
+      }
+      x402Trace.push(
+        `${isSigned ? "signed" : "unsigned"} 402${
+          reason ? ` ${reason}` : ""
+        }`,
+      );
     }
     return response;
   };
@@ -56,7 +77,7 @@ export async function executePaidJsonCall<T = unknown>(
     throw new Error(
       `${options.service.name} paid call failed with HTTP ${response.status}${
         paymentError ? `: ${paymentError}` : ""
-      }`,
+      } (x402 trace: ${x402Trace.join(" -> ")})`,
     );
   }
 
